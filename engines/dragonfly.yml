@@ -1,0 +1,45 @@
+name: dragonfly
+display_name: Dragonfly
+version: "1.27"
+license: BSL-1.1
+architecture: multi-threaded shared-nothing proactor
+port: 6379
+data_dir: /data
+docker_extra_args:
+  - --ulimit
+  - memlock=-1
+readiness:
+  resp_command: ["PING"]
+  expect: "PONG"
+  timeout_seconds: 30
+tracks:
+  ephemeral:
+    supported: true
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.27.1
+    durability_mechanism: "in-memory only (snapshots disabled)"
+    command:
+      - dragonfly
+      - --bind
+      - "0.0.0.0"
+      - --port
+      - "6379"
+      - --dbfilename=
+    barrier: none
+  durable-async:
+    supported: true
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.27.1
+    durability_mechanism: "periodic snapshot persistence (no continuous AOF; explicit SAVE barrier)"
+    command:
+      - dragonfly
+      - --bind
+      - "0.0.0.0"
+      - --port
+      - "6379"
+      - --dir
+      - /data
+      - --dbfilename
+      - dump
+    barrier: save
+  durable-sync:
+    supported: false
+    reason: "Dragonfly does not provide per-write synchronous AOF persistence."

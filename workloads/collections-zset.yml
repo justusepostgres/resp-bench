@@ -1,0 +1,13 @@
+name: collections-zset
+description: "Fixed-size sorted set collections: ZINCRBY and ZSCORE over 50 per-client keys with 128 members."
+kind: collection
+operations:
+  - zincrby
+  - zscore
+cardinality: 128
+data_size_bytes: 64
+pipeline: 16
+clients: 50
+threads: 2
+duration_seconds: 10
+rounds: 3

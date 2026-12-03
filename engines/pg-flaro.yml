@@ -1,0 +1,54 @@
+name: pg-flaro
+display_name: pg_flaro
+version: "0.1.0"
+license: Apache-2.0
+architecture: Rust RESP event loop embedded in PostgreSQL (pgrx)
+port: 6380
+data_dir: /var/lib/postgresql/data
+supported_arches:
+  - aarch64
+  - arm64
+readiness:
+  resp_command: ["PING"]
+  expect: "PONG"
+  timeout_seconds: 60
+tracks:
+  ephemeral:
+    supported: true
+    image: ghcr.io/justusepostgres/pg-flaro-memory:0.1.0
+    durability_mechanism: "standalone in-memory RESP engine (no PostgreSQL persistence)"
+    command:
+      - memory-server
+      - "6380"
+    barrier: none
+  durable-async:
+    supported: true
+    image: ghcr.io/justusepostgres/pg-flaro:17.11-0.1.0
+    durability_mechanism: "PostgreSQL 17 WAL-logged journal write-behind (synchronous_commit=on batches)"
+    env:
+      POSTGRES_PASSWORD: bench
+      PGDATA: /var/lib/postgresql/data/pgdata
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_flaro
+      - -c
+      - pg_flaro.database=postgres
+      - -c
+      - pg_flaro.listen_address=0.0.0.0
+      - -c
+      - pg_flaro.port=6380
+      - -c
+      - pg_flaro.memory_mb=1024
+      - -c
+      - pg_flaro.flush_ms=100
+      - -c
+      - pg_flaro.journal=on
+      - -c
+      - pg_flaro.journal_pending_mb=128
+    post_start_resp:
+      - ["CONFIG", "SET", "maxclients", "512"]
+    barrier: pg-flaro-stats
+  durable-sync:
+    supported: false
+    reason: "pg_flaro acknowledges writes before PostgreSQL WAL commit (write-behind only)."

@@ -1,0 +1,29 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "resp-bench"
+version = "0.1.0"
+description = "Engine-neutral, durability-aware open-source benchmark suite and leaderboard for RESP-compatible in-memory databases."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+dependencies = [
+    "PyYAML>=6.0.1",
+    "jsonschema>=4.21.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+resp-bench = "resp_bench.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/resp_bench"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

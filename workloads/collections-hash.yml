@@ -1,0 +1,13 @@
+name: collections-hash
+description: "Fixed-size hash collections: HSET and HGET over 50 per-client keys with 128 fields, 64-byte values."
+kind: collection
+operations:
+  - hset
+  - hget
+cardinality: 128
+data_size_bytes: 64
+pipeline: 16
+clients: 50
+threads: 2
+duration_seconds: 10
+rounds: 3

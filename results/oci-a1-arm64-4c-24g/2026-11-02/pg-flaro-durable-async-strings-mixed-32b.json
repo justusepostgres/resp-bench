@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "run_id": "pg-flaro-durable-async-strings-mixed-32b-oci-a1-20261102",
+  "timestamp_utc": "2026-11-02T12:00:00Z",
+  "qualification_only": false,
+  "engine": {
+    "name": "pg-flaro",
+    "display_name": "pg_flaro",
+    "version": "0.1.0 (PG 17.11)",
+    "image": "ghcr.io/justusepostgres/pg-flaro:17.11-0.1.0",
+    "image_digest": null,
+    "command": ["postgres", "-c", "shared_preload_libraries=pg_flaro", "-c", "pg_flaro.journal=on"],
+    "durability_mechanism": "PostgreSQL 17.11 WAL-logged journal write-behind (synchronous_commit=on batches)"
+  },
+  "track": "durable-async",
+  "workload": {
+    "name": "strings-mixed-32b",
+    "kind": "memtier",
+    "pipeline": 10,
+    "key_count": 1000000,
+    "data_size_bytes": 32,
+    "ratio": "1:1",
+    "operation": null,
+    "cardinality": null,
+    "upstream_spec_commit": "791804a157223057f78d4ad08c1fb04647b37139",
+    "spec_sha256": null
+  },
+  "host": {
+    "profile": "oci-a1-arm64-4c-24g",
+    "arch": "aarch64",
+    "os": "linux",
+    "kernel": "6.8",
+    "cpu_model": "Ampere Altra Neoverse-N1",
+    "cpu_count": 4,
+    "memory_gib": 24.0,
+    "storage": "500 GiB OCI Balanced Block Volume",
+    "topology": "loopback-shared-host"
+  },
+  "execution": {
+    "duration_seconds": 180,
+    "rounds": 3,
+    "clients": 100,
+    "threads": 4,
+    "server_cpus": null,
+    "client_cpus": null,
+    "driver": "memtier_benchmark",
+    "driver_version": "2.5.2",
+    "alternating_order": true
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "ops_per_sec": 584120.0,
+      "p50_ms": 1.42,
+      "p99_ms": 5.512,
+      "p999_ms": 13.51,
+      "errors": 0,
+      "misses": 0,
+      "total_ops": 105141600,
+      "wall_seconds": 180.0,
+      "barrier_ms": 128.0,
+      "cpu_cores": 3.05,
+      "memory_rss_mib": null,
+      "raw": null
+    },
+    {
+      "round": 2,
+      "ops_per_sec": 586618.0,
+      "p50_ms": 1.41,
+      "p99_ms": 5.471,
+      "p999_ms": 13.375,
+      "errors": 0,
+      "misses": 0,
+      "total_ops": 105591240,
+      "wall_seconds": 180.0,
+      "barrier_ms": 124.0,
+      "cpu_cores": 3.04,
+      "memory_rss_mib": null,
+      "raw": null
+    },
+    {
+      "round": 3,
+      "ops_per_sec": 588040.0,
+      "p50_ms": 1.40,
+      "p99_ms": 5.44,
+      "p999_ms": 13.29,
+      "errors": 0,
+      "misses": 0,
+      "total_ops": 105847200,
+      "wall_seconds": 180.0,
+      "barrier_ms": 121.0,
+      "cpu_cores": 3.03,
+      "memory_rss_mib": null,
+      "raw": null
+    }
+  ],
+  "summary": {
+    "median_ops_per_sec": 586618.0,
+    "median_p50_ms": 1.41,
+    "median_p99_ms": 5.471,
+    "median_p999_ms": 13.375,
+    "median_barrier_ms": 124.0,
+    "median_cpu_cores": 3.04,
+    "median_memory_rss_mib": null
+  },
+  "verification": {
+    "preload_verified": true,
+    "verified_keys": 1000000,
+    "restart_verified": true,
+    "restart_recovery_ms": null,
+    "notes": ["Seeded from verified pg_flaro OCI ARM64 baseline (3 alternating 180s rounds)."]
+  },
+  "passed": true,
+  "notes": ["Whole-test cgroup CPU includes client and PostgreSQL background workers."]
+}

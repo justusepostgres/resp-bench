@@ -1,0 +1,23 @@
+name: strings-read-heavy-32b
+description: "Read-heavy cache workload: 1M keys, 1:10 SET/GET (~91% reads), 32-byte values, pipeline 10."
+kind: memtier
+memtier_image: redislabs/memtier_benchmark:2.1.4
+key_count: 1000000
+data_size_bytes: 32
+ratio: "1:10"
+pipeline: 10
+clients_per_thread: 25
+threads: 4
+duration_seconds: 120
+rounds: 3
+preload:
+  ratio: "1:0"
+  key_pattern: "P:P"
+  clients_per_thread: 25
+  threads: 2
+  pipeline: 50
+verify:
+  key_prefix: "memtier-"
+  key_min: 1
+  key_max: 1000000
+  expected_byte: "x"

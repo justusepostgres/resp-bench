@@ -1,0 +1,52 @@
+name: garnet
+display_name: Microsoft Garnet
+version: "1.0"
+license: MIT
+architecture: multi-threaded .NET / Tsavorite storage engine
+port: 6379
+data_dir: /data
+readiness:
+  resp_command: ["PING"]
+  expect: "PONG"
+  timeout_seconds: 30
+tracks:
+  ephemeral:
+    supported: true
+    image: ghcr.io/microsoft/garnet:1.0.60
+    durability_mechanism: "in-memory only (AOF disabled)"
+    command:
+      - --bind
+      - "0.0.0.0"
+      - --port
+      - "6379"
+    barrier: none
+  durable-async:
+    supported: true
+    image: ghcr.io/microsoft/garnet:1.0.60
+    durability_mechanism: "AOF with 1000ms background commit frequency"
+    command:
+      - --bind
+      - "0.0.0.0"
+      - --port
+      - "6379"
+      - --aof
+      - --aof-commit-freq
+      - "1000"
+      - --checkpointdir
+      - /data
+    barrier: commit-aof
+  durable-sync:
+    supported: true
+    image: ghcr.io/microsoft/garnet:1.0.60
+    durability_mechanism: "AOF with immediate commit per write"
+    command:
+      - --bind
+      - "0.0.0.0"
+      - --port
+      - "6379"
+      - --aof
+      - --aof-commit-freq
+      - "0"
+      - --checkpointdir
+      - /data
+    barrier: commit-aof

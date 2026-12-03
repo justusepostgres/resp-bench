@@ -1,0 +1,67 @@
+name: valkey
+display_name: Valkey
+version: "8.1"
+license: BSD-3-Clause
+architecture: single-threaded core + I/O threads
+port: 6379
+data_dir: /data
+readiness:
+  resp_command: ["PING"]
+  expect: "PONG"
+  timeout_seconds: 30
+tracks:
+  ephemeral:
+    supported: true
+    image: valkey/valkey:8.1-bookworm
+    durability_mechanism: "in-memory only (save disabled, AOF off)"
+    command:
+      - valkey-server
+      - --bind
+      - "0.0.0.0"
+      - --protected-mode
+      - "no"
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --dir
+      - /data
+    barrier: none
+  durable-async:
+    supported: true
+    image: valkey/valkey:8.1-bookworm
+    durability_mechanism: "AOF appendfsync everysec (~1s loss window)"
+    command:
+      - valkey-server
+      - --bind
+      - "0.0.0.0"
+      - --protected-mode
+      - "no"
+      - --save
+      - ""
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --dir
+      - /data
+    barrier: waitaof-local
+  durable-sync:
+    supported: true
+    image: valkey/valkey:8.1-bookworm
+    durability_mechanism: "AOF appendfsync always"
+    command:
+      - valkey-server
+      - --bind
+      - "0.0.0.0"
+      - --protected-mode
+      - "no"
+      - --save
+      - ""
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - always
+      - --dir
+      - /data
+    barrier: waitaof-local

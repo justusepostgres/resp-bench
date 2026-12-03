@@ -1,0 +1,115 @@
+{
+  "schema_version": "1.0",
+  "run_id": "redis-durable-async-strings-mixed-32b-oci-a1-20261102",
+  "timestamp_utc": "2026-11-02T12:00:00Z",
+  "qualification_only": false,
+  "engine": {
+    "name": "redis",
+    "display_name": "Redis",
+    "version": "8.2.11",
+    "image": "redis:8.2-bookworm",
+    "image_digest": null,
+    "command": ["redis-server", "--save", "", "--appendonly", "yes", "--appendfsync", "everysec"],
+    "durability_mechanism": "AOF appendfsync everysec (~1s loss window)"
+  },
+  "track": "durable-async",
+  "workload": {
+    "name": "strings-mixed-32b",
+    "kind": "memtier",
+    "pipeline": 10,
+    "key_count": 1000000,
+    "data_size_bytes": 32,
+    "ratio": "1:1",
+    "operation": null,
+    "cardinality": null,
+    "upstream_spec_commit": "791804a157223057f78d4ad08c1fb04647b37139",
+    "spec_sha256": null
+  },
+  "host": {
+    "profile": "oci-a1-arm64-4c-24g",
+    "arch": "aarch64",
+    "os": "linux",
+    "kernel": "6.8",
+    "cpu_model": "Ampere Altra Neoverse-N1",
+    "cpu_count": 4,
+    "memory_gib": 24.0,
+    "storage": "500 GiB OCI Balanced Block Volume",
+    "topology": "loopback-shared-host"
+  },
+  "execution": {
+    "duration_seconds": 180,
+    "rounds": 3,
+    "clients": 100,
+    "threads": 4,
+    "server_cpus": null,
+    "client_cpus": null,
+    "driver": "memtier_benchmark",
+    "driver_version": "2.5.2",
+    "alternating_order": true
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "ops_per_sec": 389100.0,
+      "p50_ms": 2.15,
+      "p99_ms": 7.61,
+      "p999_ms": 12.91,
+      "errors": 0,
+      "misses": 0,
+      "total_ops": 70038000,
+      "wall_seconds": 180.0,
+      "barrier_ms": 268.0,
+      "cpu_cores": 1.88,
+      "memory_rss_mib": null,
+      "raw": null
+    },
+    {
+      "round": 2,
+      "ops_per_sec": 390423.0,
+      "p50_ms": 2.13,
+      "p99_ms": 7.551,
+      "p999_ms": 12.799,
+      "errors": 0,
+      "misses": 0,
+      "total_ops": 70276140,
+      "wall_seconds": 180.0,
+      "barrier_ms": 262.0,
+      "cpu_cores": 1.87,
+      "memory_rss_mib": null,
+      "raw": null
+    },
+    {
+      "round": 3,
+      "ops_per_sec": 391510.0,
+      "p50_ms": 2.12,
+      "p99_ms": 7.51,
+      "p999_ms": 12.74,
+      "errors": 0,
+      "misses": 0,
+      "total_ops": 70471800,
+      "wall_seconds": 180.0,
+      "barrier_ms": 259.0,
+      "cpu_cores": 1.86,
+      "memory_rss_mib": null,
+      "raw": null
+    }
+  ],
+  "summary": {
+    "median_ops_per_sec": 390423.0,
+    "median_p50_ms": 2.13,
+    "median_p99_ms": 7.551,
+    "median_p999_ms": 12.799,
+    "median_barrier_ms": 262.0,
+    "median_cpu_cores": 1.87,
+    "median_memory_rss_mib": null
+  },
+  "verification": {
+    "preload_verified": true,
+    "verified_keys": 1000000,
+    "restart_verified": true,
+    "restart_recovery_ms": null,
+    "notes": ["Seeded from verified Redis 8.2.11 AOF everysec OCI ARM64 baseline (3 alternating 180s rounds)."]
+  },
+  "passed": true,
+  "notes": ["Whole-test cgroup CPU includes client and redis-server."]
+}

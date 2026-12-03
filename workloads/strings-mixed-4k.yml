@@ -1,0 +1,23 @@
+name: strings-mixed-4k
+description: "Larger payload cache workload: 100k keys, 50/50 SET/GET, 4 KiB values, pipeline 10."
+kind: memtier
+memtier_image: redislabs/memtier_benchmark:2.1.4
+key_count: 100000
+data_size_bytes: 4096
+ratio: "1:1"
+pipeline: 10
+clients_per_thread: 25
+threads: 4
+duration_seconds: 120
+rounds: 3
+preload:
+  ratio: "1:0"
+  key_pattern: "P:P"
+  clients_per_thread: 25
+  threads: 2
+  pipeline: 50
+verify:
+  key_prefix: "memtier-"
+  key_min: 1
+  key_max: 100000
+  expected_byte: "x"

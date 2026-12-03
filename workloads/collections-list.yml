@@ -1,0 +1,13 @@
+name: collections-list
+description: "Fixed-size list collections: LSET and LINDEX over 50 per-client keys with 128 elements, 64-byte values."
+kind: collection
+operations:
+  - lset
+  - lindex
+cardinality: 128
+data_size_bytes: 64
+pipeline: 16
+clients: 50
+threads: 2
+duration_seconds: 10
+rounds: 3

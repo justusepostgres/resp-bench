@@ -1,0 +1,67 @@
+name: redis
+display_name: Redis
+version: "8.2"
+license: AGPL-3.0 / Dual
+architecture: single-threaded core + I/O threads
+port: 6379
+data_dir: /data
+readiness:
+  resp_command: ["PING"]
+  expect: "PONG"
+  timeout_seconds: 30
+tracks:
+  ephemeral:
+    supported: true
+    image: redis:8.2-bookworm
+    durability_mechanism: "in-memory only (save disabled, AOF off)"
+    command:
+      - redis-server
+      - --bind
+      - "0.0.0.0"
+      - --protected-mode
+      - "no"
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --dir
+      - /data
+    barrier: none
+  durable-async:
+    supported: true
+    image: redis:8.2-bookworm
+    durability_mechanism: "AOF appendfsync everysec (~1s loss window)"
+    command:
+      - redis-server
+      - --bind
+      - "0.0.0.0"
+      - --protected-mode
+      - "no"
+      - --save
+      - ""
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --dir
+      - /data
+    barrier: waitaof-local
+  durable-sync:
+    supported: true
+    image: redis:8.2-bookworm
+    durability_mechanism: "AOF appendfsync always"
+    command:
+      - redis-server
+      - --bind
+      - "0.0.0.0"
+      - --protected-mode
+      - "no"
+      - --save
+      - ""
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - always
+      - --dir
+      - /data
+    barrier: waitaof-local

@@ -9,7 +9,7 @@ from resp_bench.docker_runner import (
     build_round_schedule,
     parse_memtier_json,
 )
-from resp_bench.leaderboard import build_site
+from resp_bench.leaderboard import build_site, render_page
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -72,3 +72,11 @@ def test_build_site(tmp_path: Path) -> None:
     assert "resp-bench Leaderboard" in html
     assert "pg_flaro" in html
     assert "Redis" in html
+    assert "{{" not in html
+    for name in ("imbue.woff2", "piazzolla.woff2", "redhatmono.woff2", "OFL-Imbue.txt"):
+        assert (tmp_path / "fonts" / name).exists()
+
+
+def test_page_escapes_submitted_text() -> None:
+    html = render_page([{"notes": ["</script><script>alert(1)</script>"]}], [])
+    assert "</script><script>alert(1)" not in html

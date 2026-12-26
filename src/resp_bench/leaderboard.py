@@ -2,11 +2,19 @@
 
 from __future__ import annotations
 
+import base64
 import json
+import re
+import shutil
 from pathlib import Path
 from typing import Any
 
+from resp_bench.config import discover_engines
 from resp_bench.schema import validate_result
+
+WEB_DIR = Path(__file__).resolve().parent / "web"
+PLACEHOLDER = re.compile(r"\{\{([a-z]+(?:\.[a-z]+)?)\}\}")
+ROUND_FIELDS = ("round", "ops_per_sec", "p50_ms", "p99_ms", "p999_ms", "barrier_ms", "cpu_cores")
 
 
 def collect_results(results_dir: Path, root: Path | None = None) -> list[dict[str, Any]]:
@@ -51,262 +59,71 @@ def collect_results(results_dir: Path, root: Path | None = None) -> list[dict[st
                 "median_memory_rss_mib": data["summary"].get("median_memory_rss_mib"),
                 "restart_verified": data["verification"]["restart_verified"],
                 "passed": data["passed"],
+                # What a reader needs to check or repeat the run.
+                "preload_verified": data["verification"]["preload_verified"],
+                "key_count": data["workload"].get("key_count"),
+                "data_size_bytes": data["workload"].get("data_size_bytes"),
+                "ratio": data["workload"].get("ratio"),
+                "cpu_model": data["host"].get("cpu_model"),
+                "storage": data["host"].get("storage"),
+                "clients": data["execution"]["clients"],
+                "threads": data["execution"]["threads"],
+                "image": data["engine"]["image"],
+                "command": data["engine"].get("command", []),
+                "round_records": [{k: r.get(k) for k in ROUND_FIELDS} for r in data["rounds"]],
+                "notes": [*data["verification"].get("notes", []), *data.get("notes", [])],
             }
         )
     entries.sort(key=lambda e: e["median_ops_per_sec"], reverse=True)
     return entries
 
 
-HTML_TEMPLATE = """<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>resp-bench — Durability-Aware RESP Cache Leaderboard</title>
-  <style>
-    :root {
-      --bg: #0b0f17;
-      --panel: #121826;
-      --border: #243047;
-      --text: #e6edf7;
-      --muted: #8fa1bf;
-      --accent: #f04f47;
-      --accent-soft: rgba(240, 79, 71, 0.16);
-      --green: #34d399;
-      --amber: #fbbf24;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-    }
-    .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 64px; }
-    header { margin-bottom: 24px; }
-    h1 { margin: 0 0 6px; font-size: 28px; letter-spacing: -0.02em; }
-    .subtitle { color: var(--muted); margin: 0; font-size: 15px; }
-    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0 16px; }
-    .tab {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 8px 14px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 13px;
-    }
-    .tab.active {
-      background: var(--accent-soft);
-      border-color: var(--accent);
-      color: var(--text);
-    }
-    .filters {
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 18px;
-      align-items: center;
-    }
-    label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
-    select {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-size: 13px;
-    }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow-x: auto;
-    }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
-    th {
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-    }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tr:last-child td { border-bottom: none; }
-    .bar-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
-    .bar-bg { width: 120px; height: 8px; background: #1e293b; border-radius: 4px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); border-radius: 4px; }
-    .badge {
-      display: inline-block;
-      padding: 2px 7px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-    }
-    .badge-ok { background: rgba(52, 211, 153, 0.14); color: var(--green); }
-    .badge-warn { background: rgba(251, 191, 36, 0.14); color: var(--amber); }
-    .mech { color: var(--muted); font-size: 12px; max-width: 260px; }
-    .empty { padding: 36px; text-align: center; color: var(--muted); }
-    footer { margin-top: 24px; color: var(--muted); font-size: 12px; }
-    a { color: #93c5fd; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <header>
-      <h1>resp-bench Leaderboard</h1>
-      <p class="subtitle">Engine-neutral, durability-aware benchmarks for RESP-compatible in-memory databases. Results are separated by persistence track so ephemeral and durable engines are never mixed.</p>
-    </header>
+def collect_engines(root: Path | None = None) -> list[dict[str, Any]]:
+    """Describe which pinned engine offers which track, so open slots can be shown."""
+    return [
+        {
+            "name": e.name,
+            "display_name": e.display_name,
+            "tracks": {
+                t.name: {
+                    "supported": t.supported,
+                    "durability_mechanism": t.durability_mechanism,
+                    "reason": t.reason,
+                }
+                for t in e.tracks.values()
+            },
+        }
+        for e in discover_engines(root).values()
+    ]
 
-    <div class="tabs" id="track-tabs"></div>
 
-    <div class="filters">
-      <label>Workload
-        <select id="workload-filter"></select>
-      </label>
-      <label>Pipeline
-        <select id="pipeline-filter"></select>
-      </label>
-      <label>Host Profile
-        <select id="host-filter"></select>
-      </label>
-    </div>
+def _inline_json(value: Any) -> str:
+    """JSON that cannot close the surrounding <script> element."""
+    return json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")
 
-    <div class="card">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Engine</th>
-            <th>Durability Mechanism</th>
-            <th class="num">Median ops/s</th>
-            <th class="num">p99 (ms)</th>
-            <th class="num">p99.9 (ms)</th>
-            <th class="num">Barrier (ms)</th>
-            <th class="num">CPU cores</th>
-            <th>Verified</th>
-            <th>Host</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div class="empty" id="empty" style="display:none;">No published runs match the current filters.</div>
-    </div>
 
-    <footer>
-      Generated by <code>resp-bench build-site</code>. Submit results via Pull Request to <code>results/&lt;host&gt;/&lt;date&gt;/</code>.
-    </footer>
-  </div>
+def render_page(entries: list[dict[str, Any]], engines: list[dict[str, Any]]) -> str:
+    """Fill web/page.html. Everything the page needs is inlined, so it paints once, complete."""
 
-  <script>
-    const DATA = __DATA_JSON__;
-    const TRACKS = [
-      { id: "durable-async", label: "Durable Async (~1s window)" },
-      { id: "ephemeral", label: "Ephemeral (In-Memory Only)" },
-      { id: "durable-sync", label: "Durable Sync (Per-Write)" }
-    ];
-    let activeTrack = "durable-async";
+    def fill(match: re.Match[str]) -> str:
+        name = match[1]
+        if name == "data":
+            return _inline_json(entries)
+        if name == "engines":
+            return _inline_json(engines)
+        if "." in name:
+            return PLACEHOLDER.sub(fill, (WEB_DIR / name).read_text(encoding="utf-8")).strip()
+        return base64.b64encode((WEB_DIR / "fonts" / f"{name}.woff2").read_bytes()).decode("ascii")
 
-    function uniq(arr) { return [...new Set(arr)].sort(); }
-    function fmt(n, d = 0) {
-      if (n === null || n === undefined) return "—";
-      return Number(n).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
-    }
-
-    function populateSelect(el, values, allLabel) {
-      const prev = el.value;
-      el.innerHTML = `<option value="__all__">${allLabel}</option>` +
-        values.map(v => `<option value="${v}">${v}</option>`).join("");
-      if (values.map(String).includes(prev)) el.value = prev;
-    }
-
-    function renderTabs() {
-      const container = document.getElementById("track-tabs");
-      container.innerHTML = TRACKS.map(t => {
-        const count = DATA.filter(r => r.track === t.id).length;
-        const cls = t.id === activeTrack ? "tab active" : "tab";
-        return `<button class="${cls}" data-track="${t.id}">${t.label} (${count})</button>`;
-      }).join("");
-      container.querySelectorAll("button").forEach(btn => {
-        btn.onclick = () => { activeTrack = btn.dataset.track; updateFiltersAndRender(); };
-      });
-    }
-
-    function updateFiltersAndRender() {
-      renderTabs();
-      const inTrack = DATA.filter(r => r.track === activeTrack);
-      populateSelect(document.getElementById("workload-filter"), uniq(inTrack.map(r => r.workload)), "All workloads");
-      populateSelect(document.getElementById("pipeline-filter"), uniq(inTrack.map(r => r.pipeline)), "All pipelines");
-      populateSelect(document.getElementById("host-filter"), uniq(inTrack.map(r => r.host_profile)), "All hosts");
-      renderTable();
-    }
-
-    function renderTable() {
-      const wl = document.getElementById("workload-filter").value;
-      const pl = document.getElementById("pipeline-filter").value;
-      const host = document.getElementById("host-filter").value;
-      const filtered = DATA.filter(r =>
-        r.track === activeTrack &&
-        (wl === "__all__" || r.workload === wl) &&
-        (pl === "__all__" || String(r.pipeline) === pl) &&
-        (host === "__all__" || r.host_profile === host)
-      ).sort((a, b) => b.median_ops_per_sec - a.median_ops_per_sec);
-
-      const tbody = document.getElementById("rows");
-      const empty = document.getElementById("empty");
-      if (!filtered.length) {
-        tbody.innerHTML = "";
-        empty.style.display = "block";
-        return;
-      }
-      empty.style.display = "none";
-      const maxOps = Math.max(...filtered.map(r => r.median_ops_per_sec), 1);
-      tbody.innerHTML = filtered.map((r, idx) => {
-        const pct = Math.max(2, Math.round((r.median_ops_per_sec / maxOps) * 100));
-        const badge = r.restart_verified
-          ? `<span class="badge badge-ok">Restart OK</span>`
-          : (r.track === "ephemeral"
-              ? `<span class="badge badge-ok">Preload OK</span>`
-              : `<span class="badge badge-warn">Qual only</span>`);
-        return `<tr>
-          <td>${idx + 1}</td>
-          <td><strong>${r.engine_display}</strong> <span style="color:var(--muted)">${r.engine_version}</span><div class="mech">${r.workload} · p${r.pipeline}</div></td>
-          <td class="mech">${r.durability_mechanism}</td>
-          <td class="num"><div class="bar-wrap"><span><strong>${fmt(r.median_ops_per_sec, 0)}</strong></span><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div></div></td>
-          <td class="num">${fmt(r.median_p99_ms, 3)}</td>
-          <td class="num">${fmt(r.median_p999_ms, 3)}</td>
-          <td class="num">${fmt(r.median_barrier_ms, 1)}</td>
-          <td class="num">${fmt(r.median_cpu_cores, 2)}</td>
-          <td>${badge}</td>
-          <td class="mech">${r.host_profile}</td>
-        </tr>`;
-      }).join("");
-    }
-
-    ["workload-filter", "pipeline-filter", "host-filter"].forEach(id => {
-      document.getElementById(id).onchange = renderTable;
-    });
-
-    if (!DATA.some(r => r.track === activeTrack) && DATA.length) {
-      activeTrack = DATA[0].track;
-    }
-    updateFiltersAndRender();
-  </script>
-</body>
-</html>
-"""
+    return PLACEHOLDER.sub(fill, (WEB_DIR / "page.html").read_text(encoding="utf-8"))
 
 
 def build_site(results_dir: Path, out_dir: Path, root: Path | None = None) -> int:
-    """Generate site/data.json and site/index.html. Returns number of published entries."""
+    """Generate the static site (index.html, data.json, icon, fonts). Returns number of published entries."""
     entries = collect_results(results_dir, root=root)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "data.json").write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
-    html = HTML_TEMPLATE.replace("__DATA_JSON__", json.dumps(entries))
-    (out_dir / "index.html").write_text(html, encoding="utf-8")
+    (out_dir / "index.html").write_text(render_page(entries, collect_engines(root)), encoding="utf-8")
+    shutil.copyfile(WEB_DIR / "icon.svg", out_dir / "icon.svg")
+    shutil.copytree(WEB_DIR / "fonts", out_dir / "fonts", dirs_exist_ok=True)
     return len(entries)

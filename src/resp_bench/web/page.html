@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>resp-bench Leaderboard: durability-aware benchmarks for RESP caches</title>
+<meta name="description" content="Engine-neutral, durability-aware benchmarks for RESP-compatible in-memory databases. Results are kept apart by durability track: ephemeral, durable-async and durable-sync.">
+<meta name="theme-color" content="#f7f2ec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0e16" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="resp-bench Leaderboard">
+<meta property="og:description" content="Durability-aware benchmarks for RESP-compatible in-memory databases.">
+<script>{{head.js}}</script>
+<link rel="expect" href="#ready" blocking="render">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>{{style.css}}</style>
+</head>
+<body>
+<a class="skip" href="#board">Skip to the leaderboard</a>
+<nav aria-label="Page"><a class="home" href="https://justusepostgres.github.io/">justusepostgres</a><a href="#board">Results</a><a href="#method">Method</a><a href="#run">Run it</a><button id="lamp" type="button" aria-label="Switch theme"></button></nav>
+
+<main>
+<header class="hero">
+  <h1>resp-bench</h1>
+  <div id="stack" aria-hidden="true">
+    <canvas></canvas>
+    <svg class="still" viewBox="0 0 460 330"><g data-layer="ephemeral"><path d="M130 30H430L330 100H30z"/><path d="M30 100H330V104H30zM330 100L430 30V34L330 104z"/></g><g data-layer="durable-async"><path d="M130 120H430L330 190H30z"/><path d="M30 190H330V202H30zM330 190L430 120V132L330 202z"/></g><g data-layer="durable-sync"><path d="M130 215H430L330 285H30z"/><path d="M30 285H330V311H30zM330 285L430 215V241L330 311z"/></g></svg>
+    <span class="tag" data-layer="ephemeral">ephemeral</span><span class="tag" data-layer="durable-async">durable-async</span><span class="tag" data-layer="durable-sync">durable-sync</span>
+  </div>
+  <div class="say">
+    <p class="sub">Cache speed, with durability counted</p>
+    <p class="lede">Most cache benchmarks switch persistence off. This one keeps three tracks apart, checks every reply, and restarts durable engines to see whether the data is still there.</p>
+    <p class="note">A slab is a track, and a thicker slab keeps more. A bar is a published run, as long as its throughput. <span class="hint">Drag to turn.</span></p>
+  </div>
+</header>
+
+<section id="board" aria-label="Leaderboard">
+  <div id="tracks" class="wrap" role="group" aria-label="Durability track"></div>
+  <div class="wrap">
+    <div class="bar-top">
+      <p id="contract"></p>
+      <div class="filters">
+        <label>Workload <select id="workload-filter"></select></label>
+        <label>Pipeline <select id="pipeline-filter"></select></label>
+        <label>Host <select id="host-filter"></select></label>
+      </div>
+    </div>
+    <p id="status" class="sr" aria-live="polite"></p>
+    <table id="table" role="table">
+      <caption class="sr">Published runs in this track, fastest first</caption>
+      <thead role="rowgroup"><tr role="row">
+        <th role="columnheader" scope="col"><span class="sr">Rank</span></th>
+        <th role="columnheader" scope="col">Engine</th>
+        <th role="columnheader" scope="col">Median ops/s</th>
+        <th role="columnheader" scope="col" class="num">p99 <small>ms</small></th>
+        <th role="columnheader" scope="col" class="num">p99.9 <small>ms</small></th>
+        <th role="columnheader" scope="col" class="num">Barrier <small>ms</small></th>
+        <th role="columnheader" scope="col" class="num">CPU <small>cores</small></th>
+        <th role="columnheader" scope="col">Verified</th>
+      </tr></thead>
+      <tbody id="rows" role="rowgroup"></tbody>
+    </table>
+    <div id="empty" hidden></div>
+    <dl id="leads"></dl>
+    <p id="mixed" class="cap" hidden>These runs mix workloads or hosts, so their numbers do not compare directly. Pick one of each above.</p>
+    <div id="open"></div>
+  </div>
+</section>
+
+<section id="latency" class="wrap split" aria-labelledby="lath">
+  <div><h2 id="lath">Where the slow replies are</h2>
+  <p class="cap">Half of all replies arrive before the first mark, 99% before the second, 99.9% before the third. Marks are medians. The thin strokes are the single rounds.</p></div>
+  <div id="ladder"></div>
+</section>
+
+<section id="evidence" class="wrap split" aria-labelledby="evih">
+  <div><h2 id="evih">Every round, as submitted</h2>
+  <p class="cap">A run is published with all its rounds, the image, the start command and the host. The ranking uses the median round.</p></div>
+  <div id="runs"></div>
+</section>
+
+<section id="method" class="wrap" aria-labelledby="meth">
+  <h2 id="meth">What a result must pass</h2>
+  <ol class="rules">
+    <li><h3>Every round</h3><p>Rounds 1 to N must all be in the file. Picking the fastest one fails validation.</p></li>
+    <li><h3>Medians recomputed</h3><p>The reported throughput and p99 must match the medians worked out again from the rounds.</p></li>
+    <li><h3>No wrong replies</h3><p>A passing run has zero connection errors and zero unexpected misses.</p></li>
+    <li><h3>A durability barrier</h3><p>After each round on a durable track, the wait until accepted writes are safe is timed as well: <code>WAITAOF</code>, <code>SAVE</code>, <code>COMMITAOF</code>, or a drained PostgreSQL journal.</p></li>
+    <li><h3>A restart</h3><p>Durable engines are restarted, then the dataset is read back. Without that, a run counts as qualification only.</p></li>
+    <li><h3>One at a time</h3><p>Engines run in pinned containers, one after the other, so they never compete for the machine.</p></li>
+  </ol>
+</section>
+
+<div class="deep">
+<section id="run" class="wrap" aria-labelledby="runh">
+  <h2 id="runh">Run it on your machine</h2>
+  <ol class="steps">
+    <li><div class="head"><h3>Install</h3><button class="copy" type="button" data-of="c1" aria-label="Copy the install commands">Copy</button></div>
+    <pre tabindex="0"><code id="c1">git clone https://github.com/justusepostgres/resp-bench
+cd resp-bench
+uv venv &amp;&amp; source .venv/bin/activate
+uv pip install -e .</code></pre><p>Needs Python 3.11 or newer, and Docker.</p></li>
+    <li><div class="head"><h3>Measure one engine</h3><button class="copy" type="button" data-of="c2" aria-label="Copy the run command">Copy</button></div>
+    <pre tabindex="0"><code id="c2">resp-bench run \
+  --engine valkey \
+  --track durable-async \
+  --workload strings-mixed-32b \
+  --output-dir results/my-host/$(date +%Y-%m-%d)</code></pre></li>
+    <li><div class="head"><h3>Validate and submit</h3><button class="copy" type="button" data-of="c3" aria-label="Copy the validate commands">Copy</button></div>
+    <pre tabindex="0"><code id="c3">resp-bench validate results/
+resp-bench build-site</code></pre><p>Commit the JSON under <code>results/&lt;host&gt;/&lt;date&gt;/</code> and open a pull request. CI validates it and rebuilds this page.</p></li>
+  </ol>
+</section>
+<footer class="wrap">
+  <ul><li><a href="https://github.com/justusepostgres/resp-bench">Source on GitHub</a></li><li><a href="data.json">All results as JSON</a></li><li><a href="https://justusepostgres.github.io/">justusepostgres</a></li></ul>
+  <p>Generated by <code>resp-bench build-site</code>. Apache-2.0.</p>
+</footer>
+</div>
+</main>
+<noscript><p class="wrap">This leaderboard is drawn with JavaScript. The same numbers are in <a href="data.json">data.json</a>.</p></noscript>
+<script>
+const DATA = {{data}};
+const ENGINES = {{engines}};
+{{stack.js}}
+{{app.js}}
+</script>
+<i id="ready" hidden></i>
+</body>
+</html>

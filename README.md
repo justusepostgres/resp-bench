@@ -56,6 +56,7 @@ resp-bench build-site
 - `workloads/` — Pinned `memtier_benchmark` and collection workload specs.
 - `schemas/result.schema.json` — Strict JSON Schema (Draft 2020-12) for published results.
 - `results/` — Committed benchmark result JSON files.
+- `src/resp_bench/web/` — Leaderboard page source (template, styles, scripts, self-hosted fonts).
 - `site/` — Generated static HTML leaderboard (`resp-bench build-site`).
 
 ## License
